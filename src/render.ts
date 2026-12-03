@@ -71,6 +71,25 @@ export class RenderService {
 
   clearCache(): void { this.cache.clear(); }
 
+  /** Start loading the TeX engine (e.g. while a fence is still streaming). */
+  warm(): void { if (!this.disposed) this.runner().warm(); }
+
+  /** TeX document → sanitized, theme-aware SVG via memory cache, disk cache, then the engine. */
+  async svgFor(source: string, signal: AbortSignal, label = LABEL): Promise<SVGSVGElement> {
+    checkSource(source);
+    const key = await this.key(source);
+    let output = this.cache.get(key);
+    if (!output && this.disk) {
+      output = await this.disk.get(key).catch(() => undefined);
+      if (output) this.cache.set(key, output);
+    }
+    signal.throwIfAborted();
+    if (!output) output = await this.runner().render(source, signal);
+    if (this.disposed) throw new DOMException("Rendering cancelled.", "AbortError");
+    checkSvgSize(output);
+    return sanitizeSvg(output, label);
+  }
+
   async mount(container: HTMLElement, block: PluginCodeBlockProps): Promise<() => void> {
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -94,20 +113,9 @@ export class RenderService {
       return dispose;
     }
     try {
-      checkSource(block.source);
-      const key = await this.key(block.source);
-      let output = this.cache.get(key);
-      if (!output && this.disk) {
-        output = await this.disk.get(key).catch(() => undefined);
-        if (output) this.cache.set(key, output);
-      }
-      if (!output && !controller.signal.aborted) {
-        root.classList.add("physics-viz--pending");
-        output = await this.runner().render(block.source, controller.signal);
-      }
-      if (this.disposed || controller.signal.aborted || !output) { dispose(); return dispose; }
-      checkSvgSize(output);
-      const safe = sanitizeSvg(output, LABEL);
+      root.classList.add("physics-viz--pending");
+      const safe = await this.svgFor(block.source, controller.signal);
+      if (this.disposed || controller.signal.aborted) { dispose(); return dispose; }
       root.classList.remove("physics-viz--pending");
       root.classList.add("physics-viz--rendered");
       root.replaceChildren(safe);

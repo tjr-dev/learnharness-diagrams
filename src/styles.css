@@ -29,3 +29,13 @@
   height: auto;
   margin: 0 auto;
 }
+
+/* ```circuit: figure, then controls, info (host Markdown) and an optional plot. */
+.physics-viz--circuit > .physics-viz--rendered { padding-bottom: 4px; }
+.physics-viz--circuit > .physics-viz--pending > svg { opacity: 0.6; transition: opacity 120ms; }
+.physics-viz__controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px; }
+.physics-viz__controls > [hidden] { display: none; }
+.physics-viz__info:not(:empty) { padding: 4px 12px 0; }
+.physics-viz__plot:not(:empty) { padding: 4px 12px 8px; overflow-x: auto; }
+.physics-viz__plot svg { display: block; max-width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) { .physics-viz--circuit > .physics-viz--pending > svg { transition: none; } }

@@ -1,6 +1,7 @@
 import type { PluginFrontendContext, PluginSettingsSchema, PluginWidgetHandle } from "learnharness-plugin-api";
-import { LEGACY_FENCE, PHYS_FENCE, parseSettings, type SettingKey, type Settings } from "./contract.ts";
+import { CIRCUIT_FENCE, LEGACY_FENCE, PHYS_FENCE, parseSettings, type SettingKey, type Settings } from "./contract.ts";
 import { RenderService } from "./render.ts";
+import { mountCircuit, type CircuitHost } from "./circuit/view.ts";
 
 export async function activate(ctx: PluginFrontendContext): Promise<() => void> {
   const rendering = new RenderService({
@@ -15,6 +16,14 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   });
   const unregisters: (() => void)[] = [];
   unregisters.push(ctx.registerCodeBlock({ language: PHYS_FENCE, mount: (container, block) => rendering.mount(container, block) }));
+  const circuitHost: CircuitHost = {
+    svgFor: (source, signal, label) => rendering.svgFor(source, signal, label),
+    warm: () => rendering.warm(),
+    ui: ctx.ui,
+    // Code-block props carry no session kind; the route is the best available signal.
+    isPractice: () => /practice/i.test(ctx.app.pathname()),
+  };
+  unregisters.push(ctx.registerCodeBlock({ language: CIRCUIT_FENCE, mount: (container, block) => mountCircuit(container, block, circuitHost) }));
 
   // ```tikz is also claimed by the Core "Rich code blocks" plugin; the host throws
   // on duplicate claims, so whoever registers second fails. Opt-in only.

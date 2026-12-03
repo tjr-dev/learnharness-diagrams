@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PluginBackendContext } from "learnharness-plugin-api";
-import { DEFAULT_SETTINGS, DISK_CACHE_BYTES, DISK_CACHE_FILES, INSTRUCTIONS, SVG_LIMIT, isCacheKey, parseChange, parseSettings, type Settings } from "./contract.ts";
+import { DEFAULT_SETTINGS, DISK_CACHE_BYTES, DISK_CACHE_FILES, instructions, SVG_LIMIT, isCacheKey, parseChange, parseSettings, type Settings } from "./contract.ts";
 
 /** Persistent compiled-figure cache: data/svg-cache/<sha256>.svg (raw engine
  * output; the frontend re-sanitizes on every mount, so the cache is never trusted). */
@@ -18,7 +18,9 @@ export function activate(ctx: PluginBackendContext): () => void {
   let unregisterInstructions: (() => void) | undefined;
   const syncInstructions = () => {
     if (settings.instructions && !unregisterInstructions) {
-      unregisterInstructions = ctx.registerInstructions({ agents: ["teacher", "practice"], text: INSTRUCTIONS });
+      const teacher = ctx.registerInstructions({ agents: ["teacher"], text: instructions("teacher") });
+      const practice = ctx.registerInstructions({ agents: ["practice"], text: instructions("practice") });
+      unregisterInstructions = () => { teacher(); practice(); };
     } else if (!settings.instructions && unregisterInstructions) { unregisterInstructions(); unregisterInstructions = undefined; }
   };
   syncInstructions();

@@ -65,16 +65,30 @@ export function parseChange(value: unknown): { key: SettingKey; enabled: boolean
   return { key: record.key as SettingKey, enabled: record.enabled };
 }
 
-export const INSTRUCTIONS = [
-  "## Figures",
-  "You can draw figures in a ```phys fenced block: one self-contained TikZ document, compiled offline and shown as an image (TikZ, circuitikz, tikz-3dplot, pgfplots).",
-  "When to draw:",
-  "- DRAW whenever the question or problem itself involves a visual object: a circuit, Gaussian surface, field-line/equipotential configuration, B-field geometry, free-body diagram, ray diagram, or a graph of a quantity vs. time or position. In any subject, also draw trees, graphs, lattice paths and other structures whose layout carries the meaning.",
-  "- When teaching, if a figure would make something clearer, draw one without hesitating. Never use ASCII art or text sketches for circuits, fields or geometry.",
-  "- Don't draw for purely algebraic or conceptual turns where a figure adds nothing, and don't redraw an unchanged figure; refer back to it.",
-  "- In practice problems, figures show the setup and given quantities, never the answer or intermediate results.",
-  "Format: load packages before \\begin{document} (tikz, circuitikz, tikz-3dplot, or pgfplots with \\pgfplotsset{compat=1.16}), put the picture directly inside document, end with \\end{document}. No \\documentclass; no siunitx or physics package. Predefined styles: pv/vec, pv/field (field line with mid arrow), pv/gauss, pv/equipotential, node styles pv/pos and pv/neg, pics pv/in (⊗) and pv/out (⊙). Figures also appear in dark mode: use default ink plus a few colors; no white text or opaque dark fills. Captions go outside the block. Use Serway notation (k_e, ε₀, ΔV, $\\mathcal{E}$ for emf).",
-].join("\n");
+export const CIRCUIT_FENCE = "circuit";
+
+/** Short drawing policy (~450 tokens). The practice variant omits `labels on`. */
+export function instructions(agent: "teacher" | "practice"): string {
+  return [
+    "## Figures",
+    "Fenced figure blocks render as images. When to draw:",
+    "- DRAW whenever the question or problem involves a visual object: a circuit, Gaussian surface, field-line/equipotential configuration, B-field geometry, free-body or ray diagram, or a graph of a quantity vs. time or position. In any subject, also trees, graphs, lattice paths and other structures whose layout carries the meaning.",
+    "- When teaching, if a figure would make something clearer, draw one without hesitating. Never use ASCII art or text sketches for circuits, fields or geometry.",
+    "- Don't draw for purely algebraic or conceptual turns where a figure adds nothing, or redraw an unchanged figure.",
+    "- In practice problems, figures show the setup and givens, never the answer.",
+    "",
+    "```circuit — preferred for any solvable circuit: it draws AND solves it, so the labels always match the figure. One item per line:",
+    "node A 0 0   (grid coordinates; elements run horizontally or vertically; parallel branches on separate lines)",
+    "battery E1 -A +B 12V   (mark the − and + terminals)",
+    "resistor R1 B C 4ohm | capacitor C1 C D 10uF | inductor L1 D E 2mH | switch S1 E A open (or closed) | wire w1 A F | ammeter A1 F G | voltmeter V1 C D",
+    agent === "teacher"
+      ? "Options: label=R_1 on any element; `event S1 close` (switch flips at t = 0: gives τ, V(t), I(t)); `nodelabels on`; `labels on` shows the solved ΔV and I immediately (otherwise the learner can reveal them)."
+      : "Options: label=R_1 on any element; `event S1 close` (switch flips at t = 0); `nodelabels on`. Solved values stay hidden until the learner reveals them; don't state them yourself.",
+    "",
+    "```phys — any other figure: one TikZ document. Load packages (tikz, circuitikz, tikz-3dplot, pgfplots with \\pgfplotsset{compat=1.16}), then \\begin{document} … \\end{document}; no \\documentclass, siunitx or physics package. Predefined: pv/vec, pv/field, pv/gauss, pv/equipotential, nodes pv/pos, pv/neg, pics pv/in (⊗), pv/out (⊙).",
+    "Dark mode: default ink plus a few colors; no white text or opaque dark fills. Captions go outside blocks. Serway notation ($\\mathcal{E}$ = emf).",
+  ].join("\n");
+}
 
 export function checkSource(source: string): void {
   if (new TextEncoder().encode(source).byteLength > SOURCE_LIMIT) throw new Error(`TikZ source exceeds the ${SOURCE_LIMIT / 1024} KiB limit.`);

@@ -87,7 +87,11 @@ export function prepareTexSource(source: string): string {
     prepared = prepared.slice(0, start) + source.slice(start, end).replace(/[^\r\n]/g, " ") + prepared.slice(end);
   }
   // Only PGFPlots 1.16 is bundled; a newer compat request is a hard error.
-  return prepared.replace(/compat\s*=\s*(?:1\.(?:1[7-9]|[2-9]\d)|newest)/g, "compat=1.16");
+  prepared = prepared.replace(/compat\s*=\s*(?:1\.(?:1[7-9]|[2-9]\d)|newest)/g, "compat=1.16");
+  // The bundled circuitikz 1.0 fails on a bare "=" inside a label such as
+  // l=$R=4\,\Omega$ (even braced). Inside inline math "=" is always a relation
+  // and \mathrel{=} typesets identically, so rewrite it there. Same line count.
+  return prepared.replace(/(?<!\\)\$([^$\r\n]+)\$/g, (_match, math: string) => `$${math.replace(/(?<!\\mathrel\{)=/g, "\\mathrel{=}")}$`);
 }
 
 function commentEnd(source: string, at: number): number {
