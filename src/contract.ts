@@ -35,16 +35,46 @@ export const PRELUDE = [
   "}}{}\\makeatother",
 ].join("");
 
+/** Fence languages. `phys` is ours alone; `tikz` is shared with the Core Rich
+ * code blocks plugin (duplicate claims throw), so it is opt-in only. */
+export const PHYS_FENCE = "phys";
+export const LEGACY_FENCE = "tikz";
+
+export interface Settings { version: 1; revision: number; instructions: boolean; legacyTikz: boolean }
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({ version: 1, revision: 0, instructions: true, legacyTikz: false });
+export const SETTING_KEYS = ["instructions", "legacyTikz"] as const;
+export type SettingKey = typeof SETTING_KEYS[number];
+
+export function parseSettings(value: unknown): Settings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid physics-viz settings.");
+  const record = value as Record<string, unknown>;
+  if (record.version !== 1) throw new Error("Unsupported physics-viz settings version; the saved file was not changed.");
+  if (!Number.isSafeInteger(record.revision) || (record.revision as number) < 0) throw new Error("Invalid physics-viz settings revision.");
+  const out: Settings = { ...DEFAULT_SETTINGS, revision: record.revision as number };
+  for (const key of SETTING_KEYS) {
+    if (record[key] === undefined) continue;
+    if (typeof record[key] !== "boolean") throw new Error(`Invalid physics-viz setting ${key}.`);
+    out[key] = record[key] as boolean;
+  }
+  return out;
+}
+
+export function parseChange(value: unknown): { key: SettingKey; enabled: boolean } {
+  const record = (value ?? {}) as Record<string, unknown>;
+  if (!SETTING_KEYS.includes(record.key as SettingKey) || typeof record.enabled !== "boolean") throw new Error("A known setting and boolean value are required.");
+  return { key: record.key as SettingKey, enabled: record.enabled };
+}
+
 export const INSTRUCTIONS = [
-  "## Physics figures (tikz fences)",
-  "The learner is in PHYS 152 (calculus-based electricity & magnetism, Serway: ch. 22–33 — electric fields and charge distributions, Gauss's law, electric potential, capacitance/dielectrics, current and resistance, DC and RC circuits, magnetic fields and forces, Biot–Savart/Ampère, Faraday/Lenz induction, inductance and RL/LC circuits, AC/RLC circuits and phasors, EM waves). When a figure would genuinely help — a circuit, a Gaussian surface, field lines or equipotentials, B-field into/out of the page, force/velocity vectors, a 3D geometry, or a graph such as an RC charging curve, E(r), V(r) or ΔV_C(t) — draw it in a ```tikz fenced code block instead of describing it in words or ASCII art. Do not add figures where prose or an equation is clearer; keep each figure focused and modest in size.",
-  "Each tikz block is compiled independently as a complete TeX document: load packages and libraries before \\begin{document}, put the tikzpicture/circuitikz environment directly inside document (no \\[ \\], $$ or equation wrapper), then \\end{document}. Never write \\documentclass. Load what you use: \\usepackage{tikz}, \\usepackage{circuitikz}, \\usepackage{tikz-3dplot}, or \\usepackage{pgfplots} with \\pgfplotsset{compat=1.16} (1.16 is the bundled version). amsmath is available; siunitx and the physics package are NOT — write units by hand, e.g. $10\\,\\mu\\mathrm{F}$.",
-  "Circuits: use the circuitikz environment with [american] options or `\\ctikzset{}`; label components with values, e.g. to[R=$R_1$], to[C=$C$], to[L=$L$], to[battery1=$\\mathcal{E}$], to[sV=$\\Delta v$] for AC sources, to[ammeter], to[voltmeter], to[switch], and show current with i=$I_1$ or i>^=$I$. Mark nodes/junctions with *-* and terminals with o-o.",
-  "3D (flux through a surface, solenoids, Biot–Savart geometry, EM waves): \\usepackage{tikz-3dplot}, then \\tdplotsetmaincoords{70}{110} before \\begin{tikzpicture}[tdplot_main_coords].",
-  "Always-available helper styles once TikZ is loaded (no definition needed): pv/vec (thick arrow for vectors), pv/field (field line with an arrowhead mid-path), pv/gauss (dashed, lightly tinted Gaussian surface — draw it as a circle/rectangle/ellipse), pv/equipotential (dotted orange line), node styles pv/pos and pv/neg for charges, e.g. \\node[pv/pos] at (0,0) {$+q$};, and pics pv/out (⊙, field out of page) and pv/in (⊗, into page), e.g. \\foreach \\x in {0,...,3} \\foreach \\y in {0,1,2} \\pic at (\\x,\\y) {pv/in};.",
-  "Figures are rendered for light AND dark themes: black/gray ink and light tints (e.g. fill=blue!15) adapt automatically. Prefer default ink plus a few colors (red, blue, teal, orange, violet) for emphasis. Do not use white text, white backgrounds, or opaque dark fills.",
-  "Use Serway notation consistent with the course: k_e, ε₀, ΔV, $\\mathcal{E}$ for emf, $\\vec E$, $\\vec B$, $d\\vec A$, $\\Phi_E$, τ = RC. Put explanations and captions outside the block. In practice problems, a figure may show the setup and given quantities but must not reveal the answer or intermediate results the learner is asked to find.",
-].join("\n\n");
+  "## Figures",
+  "You can draw figures in a ```phys fenced block: one self-contained TikZ document, compiled offline and shown as an image (TikZ, circuitikz, tikz-3dplot, pgfplots).",
+  "When to draw:",
+  "- DRAW whenever the question or problem itself involves a visual object: a circuit, Gaussian surface, field-line/equipotential configuration, B-field geometry, free-body diagram, ray diagram, or a graph of a quantity vs. time or position. In any subject, also draw trees, graphs, lattice paths and other structures whose layout carries the meaning.",
+  "- When teaching, if a figure would make something clearer, draw one without hesitating. Never use ASCII art or text sketches for circuits, fields or geometry.",
+  "- Don't draw for purely algebraic or conceptual turns where a figure adds nothing, and don't redraw an unchanged figure; refer back to it.",
+  "- In practice problems, figures show the setup and given quantities, never the answer or intermediate results.",
+  "Format: load packages before \\begin{document} (tikz, circuitikz, tikz-3dplot, or pgfplots with \\pgfplotsset{compat=1.16}), put the picture directly inside document, end with \\end{document}. No \\documentclass; no siunitx or physics package. Predefined styles: pv/vec, pv/field (field line with mid arrow), pv/gauss, pv/equipotential, node styles pv/pos and pv/neg, pics pv/in (⊗) and pv/out (⊙). Figures also appear in dark mode: use default ink plus a few colors; no white text or opaque dark fills. Captions go outside the block. Use Serway notation (k_e, ε₀, ΔV, $\\mathcal{E}$ for emf).",
+].join("\n");
 
 export function checkSource(source: string): void {
   if (new TextEncoder().encode(source).byteLength > SOURCE_LIMIT) throw new Error(`TikZ source exceeds the ${SOURCE_LIMIT / 1024} KiB limit.`);

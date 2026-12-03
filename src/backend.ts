@@ -2,12 +2,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PluginBackendContext } from "learnharness-plugin-api";
-import { DISK_CACHE_BYTES, DISK_CACHE_FILES, INSTRUCTIONS, SVG_LIMIT, isCacheKey } from "./contract.ts";
+import { DEFAULT_SETTINGS, DISK_CACHE_BYTES, DISK_CACHE_FILES, INSTRUCTIONS, SVG_LIMIT, isCacheKey, parseChange, parseSettings, type Settings } from "./contract.ts";
 
 /** Persistent compiled-figure cache: data/svg-cache/<sha256>.svg (raw engine
  * output; the frontend re-sanitizes on every mount, so the cache is never trusted). */
 export function activate(ctx: PluginBackendContext): () => void {
-  const unregisterInstructions = ctx.registerInstructions({ agents: ["teacher", "practice"], text: INSTRUCTIONS });
+  // ---- Settings (data/settings.json, atomic writes; newer formats are refused, never rewritten).
+  const settingsFile = path.join(ctx.dataDirectory, "settings.json");
+  let settings: Settings;
+  try { settings = parseSettings(JSON.parse(fs.readFileSync(settingsFile, "utf8"))); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    settings = { ...DEFAULT_SETTINGS };
+  }
+  let unregisterInstructions: (() => void) | undefined;
+  const syncInstructions = () => {
+    if (settings.instructions && !unregisterInstructions) {
+      unregisterInstructions = ctx.registerInstructions({ agents: ["teacher", "practice"], text: INSTRUCTIONS });
+    } else if (!settings.instructions && unregisterInstructions) { unregisterInstructions(); unregisterInstructions = undefined; }
+  };
+  syncInstructions();
   const directory = path.join(ctx.dataDirectory, "svg-cache");
   const file = (key: string) => path.join(directory, `${key}.svg`);
   const index = new Map<string, number>(); // key -> bytes, insertion order ≈ LRU
@@ -31,6 +45,21 @@ export function activate(ctx: PluginBackendContext): () => void {
   const assertActive = () => { if (ctx.signal.aborted) throw new Error("Physics figures plugin is disabled."); };
 
   const handlers = [
+    ctx.handle("get-settings", () => { assertActive(); return { ...settings }; }),
+    ctx.handle("set-setting", input => {
+      assertActive();
+      const { key, enabled } = parseChange(input);
+      if (settings[key] === enabled) return { ...settings };
+      const next: Settings = { ...settings, revision: settings.revision + 1, [key]: enabled };
+      fs.mkdirSync(ctx.dataDirectory, { recursive: true });
+      const temporary = path.join(ctx.dataDirectory, `.settings-${randomUUID()}.tmp`);
+      try { fs.writeFileSync(temporary, JSON.stringify(next) + "\n", { flag: "wx", mode: 0o600 }); fs.renameSync(temporary, settingsFile); }
+      finally { fs.rmSync(temporary, { force: true }); }
+      settings = next;
+      syncInstructions();
+      ctx.events.emit("settings-changed", { ...settings });
+      return { ...settings };
+    }),
     ctx.handle("cache-get", input => {
       assertActive();
       const key = (input as { key?: unknown } | null)?.key;
@@ -73,7 +102,7 @@ export function activate(ctx: PluginBackendContext): () => void {
   return () => {
     if (disposed) return;
     disposed = true;
-    unregisterInstructions();
+    unregisterInstructions?.(); unregisterInstructions = undefined;
     handlers.forEach(unregister => unregister());
   };
 }

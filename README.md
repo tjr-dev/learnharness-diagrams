@@ -2,7 +2,7 @@
 
 LearnHarness community plugin for PHYS 152 (E&M).
 
-- Renders ```` ```tikz ```` fences to static, theme-aware SVG with a bundled, offline
+- Renders ```` ```phys ```` fences (a complete TikZ document) to static, theme-aware SVG with a bundled, offline
   TikZJax engine (TikZ, CircuiTikZ 1.0, tikz-3dplot, PGFPlots 1.16).
 - Adds system instructions for the **teacher** and **practice** agents to draw
   circuits, Gaussian surfaces, field lines and B-field (⊙/⊗) diagrams when a figure helps.
@@ -18,7 +18,12 @@ Speed: the engine is warmed while the fence is still streaming, compiled WASM is
 identical figures share one compile, and compiled SVGs are cached in memory and on disk
 (`data/svg-cache/`, LRU 600 files / 64 MiB; clear it from the plugin's Settings page).
 
-Note: the Core **Rich code blocks** plugin also claims the `tikz` fence when its
-"Technical diagrams" family is on — keep that family off while this plugin is enabled.
+Fences: `phys` is owned by this plugin. The host throws on duplicate fence claims and the
+Core **Rich code blocks** plugin claims `tikz` when its Technical diagrams family is on, so
+rendering legacy ```` ```tikz ```` blocks is an opt-in setting (off by default) that reports
+when the claim fails.
+
+Settings (`data/settings.json`): **Tutor instructions** (on) adds/removes the teacher/practice
+system instructions without affecting renderers; **Render legacy ```tikz blocks** (off).
 
 Build: `npm install --legacy-peer-deps && npm run build` (outputs `dist/`).
