@@ -1,0 +1,79 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import type { PluginBackendContext } from "learnharness-plugin-api";
+import { DISK_CACHE_BYTES, DISK_CACHE_FILES, INSTRUCTIONS, SVG_LIMIT, isCacheKey } from "./contract.ts";
+
+/** Persistent compiled-figure cache: data/svg-cache/<sha256>.svg (raw engine
+ * output; the frontend re-sanitizes on every mount, so the cache is never trusted). */
+export function activate(ctx: PluginBackendContext): () => void {
+  const unregisterInstructions = ctx.registerInstructions({ agents: ["teacher", "practice"], text: INSTRUCTIONS });
+  const directory = path.join(ctx.dataDirectory, "svg-cache");
+  const file = (key: string) => path.join(directory, `${key}.svg`);
+  const index = new Map<string, number>(); // key -> bytes, insertion order ≈ LRU
+  let total = 0;
+  try {
+    const entries = fs.readdirSync(directory)
+      .filter(name => /^[0-9a-f]{64}\.svg$/.test(name))
+      .map(name => { const stat = fs.statSync(path.join(directory, name)); return { key: name.slice(0, 64), size: stat.size, time: stat.mtimeMs }; })
+      .sort((a, b) => a.time - b.time);
+    for (const entry of entries) { index.set(entry.key, entry.size); total += entry.size; }
+  } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+
+  const touch = (key: string) => { const size = index.get(key)!; index.delete(key); index.set(key, size); };
+  const prune = () => {
+    while (index.size > DISK_CACHE_FILES || total > DISK_CACHE_BYTES) {
+      const [oldest, size] = index.entries().next().value!;
+      index.delete(oldest); total -= size;
+      fs.rmSync(file(oldest), { force: true });
+    }
+  };
+  const assertActive = () => { if (ctx.signal.aborted) throw new Error("Physics figures plugin is disabled."); };
+
+  const handlers = [
+    ctx.handle("cache-get", input => {
+      assertActive();
+      const key = (input as { key?: unknown } | null)?.key;
+      if (!isCacheKey(key) || !index.has(key)) return { svg: null };
+      try {
+        const svg = fs.readFileSync(file(key), "utf8");
+        touch(key);
+        const now = new Date(); fs.utimesSync(file(key), now, now);
+        return { svg };
+      } catch {
+        total -= index.get(key) ?? 0; index.delete(key);
+        return { svg: null };
+      }
+    }),
+    ctx.handle("cache-put", input => {
+      assertActive();
+      const { key, svg } = (input ?? {}) as { key?: unknown; svg?: unknown };
+      if (!isCacheKey(key) || typeof svg !== "string" || !svg.startsWith("<svg")) throw new Error("Invalid cache entry.");
+      const size = Buffer.byteLength(svg);
+      if (size > SVG_LIMIT) throw new Error("Cached SVG exceeds the 2 MiB limit.");
+      if (index.has(key)) { touch(key); return { ok: true }; }
+      fs.mkdirSync(directory, { recursive: true });
+      const temporary = path.join(directory, `.${randomUUID()}.tmp`);
+      try { fs.writeFileSync(temporary, svg, { flag: "wx", mode: 0o600 }); fs.renameSync(temporary, file(key)); }
+      finally { fs.rmSync(temporary, { force: true }); }
+      index.set(key, size); total += size;
+      prune();
+      return { ok: true };
+    }),
+    ctx.handle("cache-info", () => { assertActive(); return { files: index.size, bytes: total }; }),
+    ctx.handle("cache-clear", () => {
+      assertActive();
+      for (const key of index.keys()) fs.rmSync(file(key), { force: true });
+      index.clear(); total = 0;
+      return { ok: true };
+    }),
+  ];
+
+  let disposed = false;
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    unregisterInstructions();
+    handlers.forEach(unregister => unregister());
+  };
+}

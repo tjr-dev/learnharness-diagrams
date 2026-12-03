@@ -1,0 +1,21 @@
+{
+  "name": "learnharness-physics-viz",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "isomorphic-tikzjax": "0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "esbuild": "0.28.2",
+    "learnharness-plugin-api": "file:.sdk",
+    "typescript": "5.9.3"
+  }
+}

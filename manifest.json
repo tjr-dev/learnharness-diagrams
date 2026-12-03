@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "physics-viz",
+  "name": "Physics figures",
+  "version": "1.0.0",
+  "minAppVersion": "0.7.0",
+  "description": "Renders ```tikz fences (TikZ, CircuiTikZ, tikz-3dplot, PGFPlots) to theme-aware SVG with a bundled offline TeX engine, and asks the teacher and practice agents to draw circuits, Gaussian surfaces and field diagrams.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}
