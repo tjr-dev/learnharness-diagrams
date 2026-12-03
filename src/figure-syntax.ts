@@ -7,31 +7,57 @@
  * built-in renderers that are used by writing the block, never as a plugin. */
 
 import { CIRCUIT_FENCE, FIELD3D_FENCE, PHYS_FENCE } from "./contract.ts";
+import { FIGURE_KINDS, MCQ_TOOL, OPEN_TOOL, PROBLEM_TOOL, type FigureKind } from "./figure-input.ts";
 
-export type FigureKind = typeof PHYS_FENCE | typeof CIRCUIT_FENCE | typeof FIELD3D_FENCE;
-export const FIGURE_KINDS: readonly FigureKind[] = [CIRCUIT_FENCE, FIELD3D_FENCE, PHYS_FENCE];
+export { FIGURE_KINDS, type FigureKind };
 export type FigureAgent = "prober" | "teacher" | "practice";
 export const FIGURE_TOOL = "figure_syntax";
 
 const FENCE = "```";
 
-/** System-prompt policy for teacher/practice (kept short; the syntax lives in the tool). */
-export function instructions(agent: "teacher" | "practice"): string {
+/** The short examples in the system prompt: one complete block per fence. */
+export const PROMPT_EXAMPLES: Readonly<Record<FigureKind, string>> = {
+  circuit: ["node A 0 0", "node B 0 2", "node C 3 2", "node D 3 0", "battery E1 -A +B 9V", "resistor R1 B C 3ohm", "resistor R2 C D 6ohm", "wire w1 D A"].join("\n"),
+  field3d: '{"objects":[{"type":"point","q":1e-9,"at":[0,0,0]}],"gauss":[{"shape":"sphere","at":[0,0,0],"r":0.5,"flux":true}]}',
+  phys: ["\\usepackage{tikz}", "\\begin{document}", "\\begin{tikzpicture}", "  \\draw[thick] (0,0) -- (3,0) -- (3,1.5) -- cycle;", "  \\draw[pv/vec] (1.5,0.75) -- node[above] {$\\vec F$} (2.6,1.4);", "\\end{tikzpicture}", "\\end{document}"].join("\n"),
+};
+
+const ROUTING: Record<FigureAgent, string[]> = {
+  prober: [
+    `For any probe question involving a circuit, field, surface or geometry, pose it with ${MCQ_TOOL} (when your quizzing tool is \`probe\`, multiple choice) or ${OPEN_TOOL} (when it is \`recall\`, free recall), not the plain tool. They work the same, plus a required payload.figure that is drawn above the question.`,
+  ],
+  teacher: [
+    `For any question involving a circuit, field, surface or geometry, pose it with ${MCQ_TOOL} (when your quizzing tool is \`quiz\`, multiple choice) or ${OPEN_TOOL} (when it is \`explain\`, free recall), not the plain tool. They work the same (type, nodeId), plus a required payload.figure that is drawn above the question.`,
+  ],
+  practice: [
+    `For any problem involving a circuit, field, surface or geometry, pose it with ${PROBLEM_TOOL} instead of \`problem\`. It is the same problem (statement, mode, target, modelSolution, one active at a time, closed by \`conclude\`), plus a required payload.figure shown above the learner's thinking field.`,
+  ],
+};
+
+/** System-prompt text for every agent kind. Kept short: the full syntax is in figure_syntax. */
+export function instructions(agent: FigureAgent): string {
+  const block = (kind: FigureKind) => [`${FENCE}${kind}`, PROMPT_EXAMPLES[kind], FENCE];
   return [
     "## Figures",
-    "This app has three built-in figure renderers. You draw a figure by writing its fenced code block in your reply; the app renders the block inline as an image. Writing the block is the whole action: there is nothing to enable or invoke, and you can always draw.",
-    `- ${FENCE}${CIRCUIT_FENCE}: any solvable circuit (one netlist, drawn and solved).`,
-    `- ${FENCE}${FIELD3D_FENCE}: 3D E/B field lines and Gaussian surfaces (a JSON scene).`,
-    `- ${FENCE}${PHYS_FENCE}: anything else, as a TikZ document (TikZ, CircuiTikZ, tikz-3dplot, PGFPlots).`,
-    `Before writing a kind of block you have not used yet in this conversation, call ${FIGURE_TOOL} with that kind for its syntax and an example. ${FIGURE_TOOL} only returns text; the block in your reply is what draws.`,
+    "This app has three built-in figure renderers. You draw a figure by writing its fenced code block; the app renders the block as an image. Writing the block is the whole action: there is nothing to enable or invoke, and you can always draw.",
+    "",
+    ...ROUTING[agent],
+    `payload.figure is {"kind": "circuit" | "field3d" | "phys", "source": "<the block's contents, without the ${FENCE} lines>"}. A figure that does not compile is refused with the error; fix it and call again.`,
+    "",
+    "Never draw with characters (ASCII art, box drawing) in code blocks. If you're about to, write a ```phys block instead.",
+    "",
+    "Circuit (`circuit` block): any solvable circuit, drawn and solved. Nodes on a grid, elements horizontal or vertical:",
+    ...block(CIRCUIT_FENCE),
+    "3D fields (`field3d` block): E/B field lines and Gaussian surfaces, a JSON scene in SI units:",
+    ...block(FIELD3D_FENCE),
+    "Anything else (`phys` block): free-body, ray, geometry, plots, as a TikZ document:",
+    ...block(PHYS_FENCE),
+    `Call ${FIGURE_TOOL} with a kind for its full syntax before writing something the example doesn't cover. It only returns text.`,
     "",
     "When to draw:",
-    "- DRAW when the question involves a visual object: circuit, Gaussian surface, field/equipotential configuration, B-field geometry, free-body or ray diagram, graph vs. time or position; in any subject also trees, graphs, lattice paths.",
-    "- When teaching, draw without hesitating if a figure helps. Never use ASCII art.",
+    "- Draw when the question involves a visual object: circuit, Gaussian surface, field/equipotential configuration, B-field geometry, free-body or ray diagram, graph vs. time or position; in any subject also trees, graphs, lattice paths.",
+    agent === "teacher" ? "- When teaching, draw without hesitating if a figure helps." : "- A figure shows the setup, never the answer.",
     "- Don't draw for purely algebraic or conceptual turns; don't redraw an unchanged figure.",
-    ...(agent === "practice"
-      ? ["- In practice, figures show the setup, never the answer. Circuit solved values stay hidden until the learner reveals them; don't state them."]
-      : []),
   ].join("\n");
 }
 
@@ -91,7 +117,7 @@ function circuit(agent: FigureAgent): string[] {
     ? ["labels on               show solved ΔV and I on the figure right away (otherwise the learner presses Show V and I)"]
     : [];
   return [
-    `${FENCE}${CIRCUIT_FENCE}: one netlist that is drawn as a circuit and solved (DC steady state, and one RC or RL transient). One item per line; # starts a comment.`,
+    `The ${CIRCUIT_FENCE} block: one netlist that is drawn as a circuit and solved (DC steady state, and one RC or RL transient). One item per line; # starts a comment.`,
     "",
     "node A 0 0              named node at grid (x, y); define every node before the elements that use it",
     "battery E1 -A +B 12V    emf; mark both terminals, + is the high-potential side (alias: emf)",
@@ -116,7 +142,7 @@ function circuit(agent: FigureAgent): string[] {
       ? "- Solved ΔV and I appear with labels on, or when the learner presses Show V and I."
       : agent === "practice"
         ? "- Solved values stay hidden until the learner reveals them; don't state them yourself."
-        : "- Solved values start hidden, but the learner can press Show V and I at any time. When you are checking whether the learner can find a voltage or current, ask for it before relying on the figure, and don't state it yourself.",
+        : `- In ${MCQ_TOOL}/${OPEN_TOOL} the solved values stay hidden until the learner answers. In a plain block they start hidden but the learner can press Show V and I, so ask about a circuit with a figure question, and don't state the values yourself.`,
     "",
     "Example (RC charging, τ = 0.1 s):",
     `${FENCE}${CIRCUIT_FENCE}`,
@@ -127,7 +153,7 @@ function circuit(agent: FigureAgent): string[] {
 
 function field3d(agent: FigureAgent): string[] {
   return [
-    `${FENCE}${FIELD3D_FENCE}: a JSON scene drawn as 3D field lines the learner can rotate. SI units, coordinates in metres.`,
+    `The ${FIELD3D_FENCE} block: a JSON scene drawn as 3D field lines the learner can rotate. SI units, coordinates in metres.`,
     "",
     '{ "objects": [ ... ], "gauss": [ ... ], "field": "auto" | "E" | "B", "lines": 24 }',
     "objects (1–24, required):",
@@ -148,8 +174,8 @@ function field3d(agent: FigureAgent): string[] {
     agent === "teacher"
       ? "The readout under the figure shows Q_enc and Φ = Q_enc/ε₀ for each Gaussian surface."
       : agent === "practice"
-        ? "Q_enc and flux stay hidden until the learner reveals them; don't state them yourself."
-        : "The readout under the figure shows Q_enc and Φ = Q_enc/ε₀ for each Gaussian surface right away. When the learner is meant to find the flux, leave the Gaussian surface out of the scene.",
+        ? `Q_enc and flux stay hidden until the learner reveals them (in ${PROBLEM_TOOL}, they stay hidden); don't state them yourself. "flux": true shades the surface by the sign of the flux, so leave it off when the sign is what you are asking.`
+        : `In ${MCQ_TOOL}/${OPEN_TOOL} the Q_enc and flux readout stays hidden until the learner answers; in a plain block it shows right away. "flux": true shades the surface by the sign of the flux, so leave it off when the sign is what you are asking.`,
     "",
     "Example (dipole with a Gaussian sphere around the + charge):",
     `${FENCE}${FIELD3D_FENCE}`,
@@ -160,7 +186,7 @@ function field3d(agent: FigureAgent): string[] {
 
 function phys(): string[] {
   return [
-    `${FENCE}${PHYS_FENCE}: one TikZ document, compiled offline and shown as an image.`,
+    `The ${PHYS_FENCE} block: one TikZ document, compiled offline and shown as an image.`,
     "",
     "Structure: \\usepackage lines, then \\begin{document} … \\end{document}. No \\documentclass. A bare tikzpicture or circuitikz environment is also accepted and wrapped for you.",
     "Packages: tikz, circuitikz (v1.0), tikz-3dplot, pgfplots (write \\pgfplotsset{compat=1.16}; newer compat values are lowered automatically). amsmath is always loaded.",
@@ -191,5 +217,6 @@ export function figureSyntax(kind: FigureKind, agent: FigureAgent): string {
     ...body,
     "",
     `To draw: write a ${FENCE}${kind} fenced code block like the example directly in your reply. The app renders it inline; there is nothing else to call.`,
+    `To ask about it, put the same contents in payload.figure = {"kind": "${kind}", "source": …} of ${agent === "practice" ? PROBLEM_TOOL : `${MCQ_TOOL} or ${OPEN_TOOL}`}.`,
   ].join("\n");
 }

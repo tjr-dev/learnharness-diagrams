@@ -3,7 +3,12 @@ import { parseScene, type Scene } from "./schema.ts";
 import { enclosedCharge, traceAll, EPS0, type FieldLine } from "./physics.ts";
 import { si, siTex } from "../circuit/format.ts";
 
-export interface FieldHost { ui: PluginUi; isPractice(): boolean }
+export interface FieldHost {
+  ui: PluginUi;
+  isPractice(): boolean;
+  /** Figure inside an open question or problem: the Q_enc/flux readout stays hidden with no reveal. */
+  locked?: boolean;
+}
 type Scene3d = typeof import("./scene3d.ts");
 
 const MAX_LIVE = 2;
@@ -127,9 +132,9 @@ export async function mountField3d(container: HTMLElement, block: PluginCodeBloc
       scene.gauss.some(g => g.flux) ? "surface shading: red = flux out, blue = flux in" : "",
     ].filter(Boolean).join(" · ");
     const gauss = readouts(scene);
-    let revealed = !host.isPractice();
+    let revealed = !host.locked && !host.isPractice();
     const update = () => markdown.update({ text: [legend && `_${legend}. Drag to rotate after pressing **Interact**._`, revealed ? gauss : ""].filter(Boolean).join("\n\n") });
-    if (gauss && !revealed) {
+    if (gauss && !revealed && !host.locked) {
       const revealSlot = document.createElement("span"); controls.append(revealSlot);
       const reveal = host.ui.mountButton(revealSlot, {
         label: "Show Q_enc and flux", variant: "ghost", size: "sm",

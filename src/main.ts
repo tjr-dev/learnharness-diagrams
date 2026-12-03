@@ -3,6 +3,7 @@ import { mountField3d } from "./field3d/view.ts";
 import { CIRCUIT_FENCE, FIELD3D_FENCE, LEGACY_FENCE, PHYS_FENCE, parseSettings, type SettingKey, type Settings } from "./contract.ts";
 import { RenderService } from "./render.ts";
 import { mountCircuit, type CircuitHost } from "./circuit/view.ts";
+import { figureViews } from "./figure-view.ts";
 
 export async function activate(ctx: PluginFrontendContext): Promise<() => void> {
   const rendering = new RenderService({
@@ -26,6 +27,11 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   };
   unregisters.push(ctx.registerCodeBlock({ language: CIRCUIT_FENCE, mount: (container, block) => mountCircuit(container, block, circuitHost) }));
   unregisters.push(ctx.registerCodeBlock({ language: FIELD3D_FENCE, mount: (container, block) => mountField3d(container, block, circuitHost) }));
+  // Figure questions/problems. Always registered, even with Tutor instructions
+  // off, so saved and pending ones keep rendering.
+  const views = figureViews(rendering, ctx.ui, { svgFor: circuitHost.svgFor, warm: circuitHost.warm, ui: ctx.ui });
+  for (const renderer of views.question) unregisters.push(ctx.registerQuestionRenderer(renderer));
+  unregisters.push(ctx.registerProblemRenderer(views.problem));
 
   // ```tikz is also claimed by the Core "Rich code blocks" plugin; the host throws
   // on duplicate claims, so whoever registers second fails. Opt-in only.
@@ -46,7 +52,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
       async onChange(enabled: boolean) { apply(await ctx.call("set-setting", { key, enabled })); },
     });
     return [
-      row("instructions", "Tutor instructions", "Tell the tutor when to draw figures, and give it the figure_syntax reference. Turning this off keeps all renderers working."),
+      row("instructions", "Tutor instructions", "Tell the tutor when to draw figures, and give it the figure question tools (figure_mcq, figure_open, figure_problem) and the figure_syntax reference. Turning this off keeps all renderers working."),
       row("legacyTikz", "Render legacy ```tikz blocks", legacyError || "For figures in older sessions. Leave off if Rich code blocks' Technical diagrams is on: only one plugin can own ```tikz."),
     ];
   };

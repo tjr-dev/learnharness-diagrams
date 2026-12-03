@@ -46,3 +46,35 @@
 .physics-viz__snapshot, .physics-viz__canvas { display: block; width: 100%; height: 100%; }
 .physics-viz__canvas { touch-action: none; cursor: grab; }
 .physics-viz__status { display: grid; place-items: center; height: 100%; opacity: 0.6; font-size: 0.9em; }
+
+/* Figure questions (figure_mcq / figure_open) and figure problems. */
+.physics-viz-question { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.physics-viz__figure { min-width: 0; }
+.physics-viz__error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85em; opacity: 0.8; padding: 8px 12px; border: 1px dashed currentColor; border-radius: 6px; }
+.physics-viz-options { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.physics-viz-option {
+  display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
+  border: 1px solid var(--border, color-mix(in srgb, currentColor 18%, transparent)); border-radius: 8px;
+}
+label.physics-viz-option { cursor: pointer; }
+label.physics-viz-option:has(input:checked) { border-color: var(--primary, currentColor); background: color-mix(in srgb, var(--primary, currentColor) 8%, transparent); }
+label.physics-viz-option:has(input:disabled) { cursor: default; opacity: 0.7; }
+.physics-viz-option > input { margin-top: 0.3em; flex: none; }
+.physics-viz-option__letter { flex: none; font-weight: 600; min-width: 1.2em; }
+.physics-viz-option__text { flex: 1; min-width: 0; }
+.physics-viz-option__text > :first-child, .physics-viz-option__text p { margin: 0; }
+.physics-viz-option--unsure { border-style: dashed; align-items: center; }
+.physics-viz-option__mark { flex: none; font-size: 0.85em; opacity: 0.8; }
+.physics-viz-option--correct { border-color: #16a34a; }
+.physics-viz-option--correct .physics-viz-option__mark { color: #16a34a; opacity: 1; }
+.physics-viz-option--wrong { border-color: #dc2626; }
+.physics-viz-option--wrong .physics-viz-option__mark { color: #dc2626; opacity: 1; }
+.physics-viz-question__explanation { padding-top: 4px; }
+.physics-viz-open { display: flex; flex-direction: column; gap: 6px; }
+.physics-viz-open__text {
+  width: 100%; box-sizing: border-box; min-height: 5em; resize: vertical; font: inherit; color: inherit; background: transparent;
+  padding: 8px 10px; border: 1px solid var(--border, color-mix(in srgb, currentColor 18%, transparent)); border-radius: 8px;
+}
+.physics-viz-open__answer { margin: 0; padding: 6px 12px; border-left: 3px solid var(--border, color-mix(in srgb, currentColor 25%, transparent)); white-space: pre-wrap; }
+.physics-viz-problem:focus { outline: none; }
+.physics-viz-problem__history > summary { cursor: pointer; font-size: 0.9em; opacity: 0.8; }

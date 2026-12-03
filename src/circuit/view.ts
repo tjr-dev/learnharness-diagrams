@@ -10,6 +10,9 @@ export interface CircuitHost {
   ui: PluginUi;
   /** Best-effort: are we on a practice page? Solved values then start hidden. */
   isPractice(): boolean;
+  /** Figure inside an open question or problem: solved values stay hidden and
+   * cannot be revealed (no Show V and I, no plot). Switches still work. */
+  locked?: boolean;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -114,7 +117,8 @@ export async function mountCircuit(container: HTMLElement, block: PluginCodeBloc
   root.append(figure, controls, info, plotHost);
   container.append(root);
 
-  const practice = host.isPractice();
+  const locked = host.locked === true;
+  const practice = locked || host.isPractice();
   const switches = initialSwitches(netlist);
   let shown = netlist.labels && !practice;
   let plotOpen = false;
@@ -127,6 +131,7 @@ export async function mountCircuit(container: HTMLElement, block: PluginCodeBloc
 
   const buttons: { dispose(): void }[] = [];
   const valuesHost = document.createElement("span");
+  valuesHost.hidden = locked;
   controls.append(valuesHost);
   const valuesButton = host.ui.mountButton(valuesHost, {
     label: "Show V and I", variant: "outline", size: "sm",
@@ -168,7 +173,8 @@ export async function mountCircuit(container: HTMLElement, block: PluginCodeBloc
     plotHost.replaceChildren(...(plotOpen && shown && transient ? [transientPlot(transient)] : []));
     const parts: string[] = [];
     if (!shown) {
-      if (practice) parts.push("_Solved voltages and currents are hidden. Press **Show V and I** when you want to check your work._");
+      if (locked) parts.push("_Solved voltages and currents are hidden while this is open._");
+      else if (practice) parts.push("_Solved voltages and currents are hidden. Press **Show V and I** when you want to check your work._");
     } else {
       if (solveError) parts.push(`**Can't solve this circuit:** ${solveError}`);
       for (const note of currentNotes) parts.push(`_${note}_`);

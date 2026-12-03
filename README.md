@@ -97,19 +97,38 @@ re-snapshot.
 
 ## Settings (`data/settings.json`)
 
-- **Tutor instructions** (on): adds/removes the model-facing pieces. Renderers keep working.
-  - A short drawing policy in the teacher and practice system prompts (~300 tokens). It
-    describes the three fences as the app's built-in renderers, used by writing the block,
-    and never calls them a plugin: models that read "plugin" go looking for something to
-    invoke and then say they can't.
-  - A native tool, `figure_syntax {kind: "phys" | "circuit" | "field3d"}`, for the prober,
-    teacher and practice agents. It returns that fence's full syntax reference and a worked
-    example, and ends by telling the model to write the fenced block. It never draws. The
-    reference lives here instead of the system prompt, so it costs tokens only when used.
-    The practice variant hides solved values and omits `labels on`. The prober runs on the
-    teaching page, where field3d readouts show immediately, so its variant says so.
-  - Text is in `src/figure-syntax.ts`; tests check that every example passes the real
-    parsers and that no model-facing text says "plugin".
+- **Tutor instructions** (on): adds/removes everything model-facing. Renderers (fences,
+  question and problem cards) keep working either way, so history still renders.
+  - **Figure questions and problems.** Prose rules alone weren't enough: a probe still drew
+    ASCII art. So a figure is part of the question itself, in a required `payload.figure =
+    {kind: "circuit" | "field3d" | "phys", source}`:
+    - `figure_mcq` (multiple choice, graded like the native quiz: shuffled options, "I don't
+      know", verdict `{correct, selected, correctAnswer}` to the model) and `figure_open`
+      (free recall: committed answer, reasoning in the answer text, graded by the model).
+      Each is registered for the prober (probe variant) and the teacher (teach variant, with
+      `type`/`nodeId`).
+    - `figure_problem` for practice: the native problem lifecycle (`conclude`, one active)
+      with the figure shown above the learner's thinking field. It also appears, collapsed,
+      on each submission card, since the host's problem card is statement-only.
+    - The figure is **checked before the pose is accepted**. A circuit or field3d figure is
+      parsed. A phys figure is compiled by the same TeX engine in a Node worker thread
+      (`dist/tex-check-worker.cjs`). The host requires synchronous validation, so the
+      server thread waits on `Atomics.wait` (~0.1–0.4 s, ~0.2 s more on first use; 15 s
+      timeout; idle worker stops after 10 min). Errors go back to the model with the TeX
+      message and line. If the checker itself can't run, the pose is accepted and the card
+      shows any error.
+    - While a question or problem is open its figure is **locked**: circuit ΔV/I and field3d
+      Q_enc/flux stay hidden with no reveal button. Answered cards unlock the figure and show
+      the verdict and explanation or committed answer.
+  - **System prompt** (prober, teacher, practice; ~550 tokens): the three fences as the app's
+    built-in renderers used by writing the block (never "plugin"), the rule to pose any
+    circuit/field/surface/geometry question with the figure tools instead of the plain ones,
+    the ban on drawing with characters, and one short complete example per fence.
+  - **`figure_syntax {kind}`** (native tool): the full reference and an example per fence,
+    ending with "write the block". Practice and prober variants keep solved values back.
+  - Text is in `src/figure-syntax.ts` and `src/figure-input.ts`. Tests check that every
+    example passes the real parsers, that no model-facing text says "plugin", and that a
+    real phys compile check works (after `npm run build`).
 - **Render legacy ```tikz blocks** (off): the host throws on duplicate fence claims and the
   Core *Rich code blocks* plugin claims `tikz`, so this is opt-in and reports a failed claim.
 - **Clear figure cache**.
