@@ -304,3 +304,17 @@ test("strict validation with line numbers", () => {
   ];
   for (const [source, message] of bad) assert.throws(() => parseNetlist(source), (error: Error) => error instanceof NetlistError && message.test(error.message));
 });
+
+test("SI formatting keeps integer zeros and trims only fractional ones", async () => {
+  const { si, siTex } = await import("../src/circuit/format.ts");
+  assert.equal(si(800, "Ω"), "800 Ω");
+  assert.equal(si(470, "Ω"), "470 Ω");
+  assert.equal(si(100, "Ω"), "100 Ω");
+  assert.equal(si(0.8, "m"), "800 mm");
+  assert.equal(si(10, "V"), "10 V");
+  assert.equal(si(2.5e-3, "A"), "2.5 mA");
+  assert.equal(si(5e-10, "C"), "500 pC");
+  assert.equal(si(0, "A"), "0 A");
+  assert.equal(si(-3.333e-3, "A"), "−3.33 mA");
+  assert.equal(siTex(4700, "Ω"), "4.7\\,\\mathrm{k\\Omega}");
+});

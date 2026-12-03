@@ -4,7 +4,7 @@
   "name": "Physics figures",
   "version": "1.0.0",
   "minAppVersion": "0.7.0",
-  "description": "Offline physics figures: ```phys (TikZ, CircuiTikZ, tikz-3dplot, PGFPlots) and ```circuit netlists that are drawn and solved together, with teacher/practice drawing instructions.",
+  "description": "Offline physics figures: ```phys (TikZ, CircuiTikZ, tikz-3dplot, PGFPlots) ```circuit netlists that are drawn and solved together, and ```field3d 3D field scenes, with teacher/practice drawing instructions.",
   "main": "main.js",
   "backend": "backend.cjs",
   "styles": "styles.css"

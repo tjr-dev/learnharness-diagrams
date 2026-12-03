@@ -8,6 +8,7 @@ LearnHarness community plugin for PHYS 152 (E&M). All rendering is offline.
 | --- | --- |
 | ```` ```phys ```` | One complete TikZ document (TikZ, CircuiTikZ 1.0, tikz-3dplot, PGFPlots 1.16) |
 | ```` ```circuit ```` | A netlist that is **drawn and solved** from the same source |
+| ```` ```field3d ```` | A JSON scene: 3D E/B field lines and Gaussian surfaces (Three.js, lazy) |
 | ```` ```tikz ```` | Legacy, opt-in (see Settings) |
 
 `phys` helper styles (defined whenever TikZ is loaded): `pv/vec`, `pv/field`, `pv/gauss`,
@@ -54,10 +55,50 @@ single-τ transients (plugin-drawn SVG, no TeX). On practice pages solved values
 and only the learner can reveal them. Fence props carry no session kind, so "practice page"
 is detected from the route (`/practice/` in the pathname, unverified against the host).
 
+### `field3d` scene
+
+```json
+{
+  "objects": [
+    { "type": "point", "q": 2e-9, "at": [0, 0, 0] },
+    { "type": "point", "q": -1e-9, "at": [1.6, 0, 0] }
+  ],
+  "gauss": [{ "shape": "sphere", "at": [0, 0, 0], "r": 0.8, "flux": true }],
+  "field": "auto",
+  "lines": 24
+}
+```
+
+SI units, metres. Objects: `point{q,at}`, `line{q,from,to}` (finite, uniform),
+`sphere{q,at,r,shell=true}` (shell or uniform solid), `plane{sigma,at,normal,size=3}`
+(infinite-plane field σ/2ε₀, drawn as a square), `wire{I,from,to}`, `loop{I,at,r,normal}`,
+`solenoid{I,at,r,length,turns,axis}`. Gaussian surfaces: `sphere{at,r}`,
+`cylinder{at,r,length,axis}`, `box{min,max}`, each with optional `flux` shading (outward
+E·n̂: red out, blue in). Validation is strict (unknown keys, zero charges, degenerate
+vectors, inverted boxes and limits of 24 objects / 4 surfaces / |coord| ≤ 50 are rejected
+with a JSON path).
+
+**Physics** — E by superposition (exact formulas for points, finite lines, shells/solids,
+planes); B by Biot–Savart with the exact finite-segment formula (loops: 36 segments;
+solenoids: ≤ 40 rings of 24 segments carrying N·I/rings). Field lines by fixed-step RK4 on
+the unit field, seeded on + charges in proportion to |q| (or on − if none), around wires,
+loops and solenoids; capped at 48 lines × 500–700 steps; tracing yields to the event loop.
+Readout: Q_enc (exact for points, sampled for lines/shells/solids/planes) and Φ = Q_enc/ε₀,
+hidden on practice pages until the learner presses *Show Q_enc and flux*.
+
+**Rendering** — Three.js (r180) and the scene code live in a lazy chunk
+(`assets/chunks/scene3d-*.js`, ~519 KB raw / ~130 KB gzip) fetched only when a `field3d`
+block mounts; the build fails if a lazy chunk exceeds 1 MiB. Each block first shows a PNG
+snapshot from one shared offscreen WebGL context (released after 5 s idle). *Interact* opens
+a live OrbitControls canvas: at most two live contexts per window (the oldest is closed),
+closed when scrolled off-screen or when the mount signal aborts, no animation loop or
+damping (renders only on input, so reduced-motion safe). Theme changes rebuild colors and
+re-snapshot.
+
 ## Settings (`data/settings.json`)
 
 - **Tutor instructions** (on): adds/removes the teacher and practice system instructions
-  (~480 tokens each; the practice variant omits `labels on`). Renderers keep working.
+  (≤ ~500 tokens each; the practice variant omits `labels on`). Renderers keep working.
 - **Render legacy ```tikz blocks** (off): the host throws on duplicate fence claims and the
   Core *Rich code blocks* plugin claims `tikz`, so this is opt-in and reports a failed claim.
 - **Clear figure cache**.

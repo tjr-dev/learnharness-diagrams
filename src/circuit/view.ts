@@ -88,7 +88,8 @@ export function transientPlot(transient: Transient): SVGSVGElement {
 export async function mountCircuit(container: HTMLElement, block: PluginCodeBlockProps, host: CircuitHost): Promise<() => void> {
   const controller = new AbortController();
   const signal = controller.signal;
-  const onAbort = () => controller.abort();
+  // The mount signal alone releases everything (buttons, live WebGL, DOM), not just the returned cleanup.
+  const onAbort = () => dispose();
   block.signal.addEventListener("abort", onAbort, { once: true });
   const root = document.createElement("div");
   root.className = "physics-viz physics-viz--circuit";

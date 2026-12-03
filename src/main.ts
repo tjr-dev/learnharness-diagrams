@@ -1,5 +1,6 @@
 import type { PluginFrontendContext, PluginSettingsSchema, PluginWidgetHandle } from "learnharness-plugin-api";
-import { CIRCUIT_FENCE, LEGACY_FENCE, PHYS_FENCE, parseSettings, type SettingKey, type Settings } from "./contract.ts";
+import { mountField3d } from "./field3d/view.ts";
+import { CIRCUIT_FENCE, FIELD3D_FENCE, LEGACY_FENCE, PHYS_FENCE, parseSettings, type SettingKey, type Settings } from "./contract.ts";
 import { RenderService } from "./render.ts";
 import { mountCircuit, type CircuitHost } from "./circuit/view.ts";
 
@@ -24,6 +25,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     isPractice: () => /practice/i.test(ctx.app.pathname()),
   };
   unregisters.push(ctx.registerCodeBlock({ language: CIRCUIT_FENCE, mount: (container, block) => mountCircuit(container, block, circuitHost) }));
+  unregisters.push(ctx.registerCodeBlock({ language: FIELD3D_FENCE, mount: (container, block) => mountField3d(container, block, circuitHost) }));
 
   // ```tikz is also claimed by the Core "Rich code blocks" plugin; the host throws
   // on duplicate claims, so whoever registers second fails. Opt-in only.
@@ -62,7 +64,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
 
   unregisters.push(ctx.registerSettings((container, signal) => {
     const intro = document.createElement("p");
-    intro.textContent = "Renders ```phys (TikZ) and ```circuit blocks with a bundled offline TeX engine. Compiled figures are cached on disk so revisited sessions render instantly.";
+    intro.textContent = "Renders ```phys (TikZ), ```circuit and ```field3d blocks offline. Compiled figures are cached on disk so revisited sessions render instantly.";
     const rowsHost = document.createElement("div");
     const status = document.createElement("p");
     const button = document.createElement("div");

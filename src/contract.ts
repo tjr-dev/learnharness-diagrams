@@ -66,27 +66,30 @@ export function parseChange(value: unknown): { key: SettingKey; enabled: boolean
 }
 
 export const CIRCUIT_FENCE = "circuit";
+export const FIELD3D_FENCE = "field3d";
 
-/** Short drawing policy (~450 tokens). The practice variant omits `labels on`. */
+/** Short drawing policy (<500 tokens). The practice variant omits `labels on`. */
 export function instructions(agent: "teacher" | "practice"): string {
   return [
     "## Figures",
-    "Fenced figure blocks render as images. When to draw:",
-    "- DRAW whenever the question or problem involves a visual object: a circuit, Gaussian surface, field-line/equipotential configuration, B-field geometry, free-body or ray diagram, or a graph of a quantity vs. time or position. In any subject, also trees, graphs, lattice paths and other structures whose layout carries the meaning.",
-    "- When teaching, if a figure would make something clearer, draw one without hesitating. Never use ASCII art or text sketches for circuits, fields or geometry.",
-    "- Don't draw for purely algebraic or conceptual turns where a figure adds nothing, or redraw an unchanged figure.",
-    "- In practice problems, figures show the setup and givens, never the answer.",
+    "Figure fences render as images.",
+    "- DRAW when the question involves a visual object: circuit, Gaussian surface, field/equipotential configuration, B-field geometry, free-body or ray diagram, graph vs. time or position; in any subject also trees, graphs, lattice paths.",
+    "- When teaching, draw without hesitating if a figure helps. Never use ASCII art.",
+    "- Don't draw for purely algebraic or conceptual turns; don't redraw an unchanged figure.",
+    "- In practice, figures show the setup, never the answer.",
     "",
-    "```circuit — preferred for any solvable circuit: it draws AND solves it, so the labels always match the figure. One item per line:",
-    "node A 0 0   (grid coordinates; elements run horizontally or vertically; parallel branches on separate lines)",
-    "battery E1 -A +B 12V   (mark the − and + terminals)",
-    "resistor R1 B C 4ohm | capacitor C1 C D 10uF | inductor L1 D E 2mH | switch S1 E A open (or closed) | wire w1 A F | ammeter A1 F G | voltmeter V1 C D",
+    "```circuit (preferred for any solvable circuit; draws and solves it). One item per line:",
+    "node A 0 0   (grid coords; elements horizontal or vertical)",
+    "battery E1 -A +B 12V | resistor R1 B C 4ohm | capacitor C1 C D 10uF | inductor L1 D E 2mH | switch S1 E A open|closed | wire w1 A F | ammeter A1 F G | voltmeter V1 C D",
     agent === "teacher"
-      ? "Options: label=R_1 on any element; `event S1 close` (switch flips at t = 0: gives τ, V(t), I(t)); `nodelabels on`; `labels on` shows the solved ΔV and I immediately (otherwise the learner can reveal them)."
-      : "Options: label=R_1 on any element; `event S1 close` (switch flips at t = 0); `nodelabels on`. Solved values stay hidden until the learner reveals them; don't state them yourself.",
+      ? "Options: label=R_1; `event S1 close` (t = 0 switch: τ, V(t), I(t)); `nodelabels on`; `labels on` shows solved ΔV, I."
+      : "Options: label=R_1; `event S1 close`; `nodelabels on`. Solved values stay hidden until the learner reveals them; don't state them.",
     "",
-    "```phys — any other figure: one TikZ document. Load packages (tikz, circuitikz, tikz-3dplot, pgfplots with \\pgfplotsset{compat=1.16}), then \\begin{document} … \\end{document}; no \\documentclass, siunitx or physics package. Predefined: pv/vec, pv/field, pv/gauss, pv/equipotential, nodes pv/pos, pv/neg, pics pv/in (⊗), pv/out (⊙).",
-    "Dark mode: default ink plus a few colors; no white text or opaque dark fills. Captions go outside blocks. Serway notation ($\\mathcal{E}$ = emf).",
+    "```field3d (3D E/B field lines, Gaussian surfaces; SI JSON):",
+    "{\"objects\":[{\"type\":\"point\",\"q\":2e-9,\"at\":[0,0,0]}],\"gauss\":[{\"shape\":\"sphere\",\"at\":[0,0,0],\"r\":0.5,\"flux\":true}]}",
+    "Objects: point{q,at} line{q,from,to} sphere{q,at,r,shell} plane{sigma,at,normal} wire{I,from,to} loop{I,at,r,normal} solenoid{I,at,r,length,turns,axis}; gauss: sphere{at,r} cylinder{at,r,length,axis} box{min,max}.",
+    "",
+    "```phys (anything else): a TikZ document: \\usepackage lines (tikz, circuitikz, tikz-3dplot, pgfplots + compat=1.16), then \\begin{document}…\\end{document}; no \\documentclass. Styles pv/vec, pv/field, pv/gauss, pv/pos, pv/neg. Default ink, few colors, no white text; captions outside.",
   ].join("\n");
 }
 

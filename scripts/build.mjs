@@ -15,8 +15,13 @@ fs.mkdirSync(output, { recursive: true });
 
 const common = { absWorkingDir: root, bundle: true, target: "es2022", minify: true, legalComments: "eof", metafile: true };
 const browser = await build({
-  ...common, entryPoints: ["src/main.ts"], outfile: path.join(output, "main.js"), format: "esm", platform: "browser",
+  // Code splitting: Three.js and the 3D scene code load lazily from assets/chunks/.
+  ...common, entryPoints: ["src/main.ts"], outdir: output, format: "esm", platform: "browser",
+  splitting: true, chunkNames: "assets/chunks/[name]-[hash]",
 });
+for (const [file, info] of Object.entries(browser.metafile.outputs)) {
+  if (file.includes("assets/chunks/") && info.bytes > 1024 * 1024) throw new Error(`Lazy chunk ${file} exceeds 1 MiB (${info.bytes} bytes).`);
+}
 const worker = await build({
   ...common, entryPoints: ["src/tex-worker.ts"], outfile: path.join(output, "assets/tex-worker.js"),
   format: "esm", platform: "browser", alias: { "node:buffer": "buffer" },
@@ -67,7 +72,7 @@ fs.writeFileSync(path.join(output, "assets/fonts/fonts.css"), fontCss);
 const notices = path.join(output, "licenses");
 fs.mkdirSync(notices, { recursive: true });
 fs.cpSync(path.join(root, "licenses"), notices, { recursive: true });
-for (const name of ["isomorphic-tikzjax", "@prinsss/dvi2html", "buffer", "base64-js", "ieee754", "md5", "charenc", "crypt", "is-buffer", "pako"]) {
+for (const name of ["three", "isomorphic-tikzjax", "@prinsss/dvi2html", "buffer", "base64-js", "ieee754", "md5", "charenc", "crypt", "is-buffer", "pako"]) {
   const directory = path.join(root, "node_modules", name);
   const license = fs.readdirSync(directory).find(file => /^licen[sc]e(?:\.|$)/i.test(file));
   if (!license) throw new Error(`Missing license for bundled dependency ${name}`);

@@ -39,3 +39,10 @@
 .physics-viz__plot:not(:empty) { padding: 4px 12px 8px; overflow-x: auto; }
 .physics-viz__plot svg { display: block; max-width: 100%; height: auto; }
 @media (prefers-reduced-motion: reduce) { .physics-viz--circuit > .physics-viz--pending > svg { transition: none; } }
+
+/* ```field3d: static snapshot first; a live canvas only after "Interact". */
+.physics-viz--field3d { max-width: 720px; }
+.physics-viz__stage { position: relative; width: 100%; aspect-ratio: 16 / 10; color: var(--foreground, currentColor); }
+.physics-viz__snapshot, .physics-viz__canvas { display: block; width: 100%; height: 100%; }
+.physics-viz__canvas { touch-action: none; cursor: grab; }
+.physics-viz__status { display: grid; place-items: center; height: 100%; opacity: 0.6; font-size: 0.9em; }

@@ -10,7 +10,9 @@ function split(value: number): { number: string; prefix: [number, string, string
   const prefix = PREFIXES.find(([scale]) => magnitude >= scale * 0.9995) ?? PREFIXES[PREFIXES.length - 1]!;
   const scaled = value / prefix[0];
   const digits = Math.abs(scaled) >= 99.95 ? 0 : Math.abs(scaled) >= 9.995 ? 1 : 2;
-  return { number: scaled.toFixed(digits).replace(/\.?0+$/, "") || "0", prefix };
+  const fixed = scaled.toFixed(digits);
+  // Trim only fractional zeros ("2.50" → "2.5", "10.0" → "10"); never integer zeros ("800").
+  return { number: fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed, prefix };
 }
 
 export function si(value: number, unit: string): string {
