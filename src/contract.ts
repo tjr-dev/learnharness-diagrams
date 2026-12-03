@@ -68,31 +68,6 @@ export function parseChange(value: unknown): { key: SettingKey; enabled: boolean
 export const CIRCUIT_FENCE = "circuit";
 export const FIELD3D_FENCE = "field3d";
 
-/** Short drawing policy (<500 tokens). The practice variant omits `labels on`. */
-export function instructions(agent: "teacher" | "practice"): string {
-  return [
-    "## Figures",
-    "Figure fences render as images.",
-    "- DRAW when the question involves a visual object: circuit, Gaussian surface, field/equipotential configuration, B-field geometry, free-body or ray diagram, graph vs. time or position; in any subject also trees, graphs, lattice paths.",
-    "- When teaching, draw without hesitating if a figure helps. Never use ASCII art.",
-    "- Don't draw for purely algebraic or conceptual turns; don't redraw an unchanged figure.",
-    "- In practice, figures show the setup, never the answer.",
-    "",
-    "```circuit (preferred for any solvable circuit; draws and solves it). One item per line:",
-    "node A 0 0   (grid coords; elements horizontal or vertical)",
-    "battery E1 -A +B 12V | resistor R1 B C 4ohm | capacitor C1 C D 10uF | inductor L1 D E 2mH | switch S1 E A open|closed | wire w1 A F | ammeter A1 F G | voltmeter V1 C D",
-    agent === "teacher"
-      ? "Options: label=R_1; `event S1 close` (t = 0 switch: τ, V(t), I(t)); `nodelabels on`; `labels on` shows solved ΔV, I."
-      : "Options: label=R_1; `event S1 close`; `nodelabels on`. Solved values stay hidden until the learner reveals them; don't state them.",
-    "",
-    "```field3d (3D E/B field lines, Gaussian surfaces; SI JSON):",
-    "{\"objects\":[{\"type\":\"point\",\"q\":2e-9,\"at\":[0,0,0]}],\"gauss\":[{\"shape\":\"sphere\",\"at\":[0,0,0],\"r\":0.5,\"flux\":true}]}",
-    "Objects: point{q,at} line{q,from,to} sphere{q,at,r,shell} plane{sigma,at,normal} wire{I,from,to} loop{I,at,r,normal} solenoid{I,at,r,length,turns,axis}; gauss: sphere{at,r} cylinder{at,r,length,axis} box{min,max}.",
-    "",
-    "```phys (anything else): a TikZ document: \\usepackage lines (tikz, circuitikz, tikz-3dplot, pgfplots + compat=1.16), then \\begin{document}…\\end{document}; no \\documentclass. Styles pv/vec, pv/field, pv/gauss, pv/pos, pv/neg. Default ink, few colors, no white text; captions outside.",
-  ].join("\n");
-}
-
 export function checkSource(source: string): void {
   if (new TextEncoder().encode(source).byteLength > SOURCE_LIMIT) throw new Error(`TikZ source exceeds the ${SOURCE_LIMIT / 1024} KiB limit.`);
   if (!source.trim()) throw new Error("Empty TikZ source.");

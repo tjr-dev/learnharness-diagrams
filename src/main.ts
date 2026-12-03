@@ -46,7 +46,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
       async onChange(enabled: boolean) { apply(await ctx.call("set-setting", { key, enabled })); },
     });
     return [
-      row("instructions", "Tutor instructions", "Tell the teacher and practice agents when and how to draw figures. Turning this off keeps all renderers working."),
+      row("instructions", "Tutor instructions", "Tell the tutor when to draw figures, and give it the figure_syntax reference. Turning this off keeps all renderers working."),
       row("legacyTikz", "Render legacy ```tikz blocks", legacyError || "For figures in older sessions. Leave off if Rich code blocks' Technical diagrams is on: only one plugin can own ```tikz."),
     ];
   };

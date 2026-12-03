@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PluginBackendContext } from "learnharness-plugin-api";
-import { DEFAULT_SETTINGS, DISK_CACHE_BYTES, DISK_CACHE_FILES, instructions, SVG_LIMIT, isCacheKey, parseChange, parseSettings, type Settings } from "./contract.ts";
+import { DEFAULT_SETTINGS, DISK_CACHE_BYTES, DISK_CACHE_FILES, SVG_LIMIT, isCacheKey, parseChange, parseSettings, type Settings } from "./contract.ts";
+import { FIGURE_KINDS, FIGURE_TOOL, TOOL_DESCRIPTION, TOOL_PARAMETERS, figureSyntax, instructions, type FigureKind } from "./figure-syntax.ts";
 
 /** Persistent compiled-figure cache: data/svg-cache/<sha256>.svg (raw engine
  * output; the frontend re-sanitizes on every mount, so the cache is never trusted). */
@@ -15,12 +16,29 @@ export function activate(ctx: PluginBackendContext): () => void {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     settings = { ...DEFAULT_SETTINGS };
   }
+  // The "Tutor instructions" setting adds the short drawing policy (teacher,
+  // practice) and the figure_syntax reference tool (prober, teacher, practice).
+  // Renderers work either way.
   let unregisterInstructions: (() => void) | undefined;
   const syncInstructions = () => {
     if (settings.instructions && !unregisterInstructions) {
       const teacher = ctx.registerInstructions({ agents: ["teacher"], text: instructions("teacher") });
       const practice = ctx.registerInstructions({ agents: ["practice"], text: instructions("practice") });
-      unregisterInstructions = () => { teacher(); practice(); };
+      const tools = ctx.registerTools({
+        agents: ["prober", "teacher", "practice"],
+        create: context => [{
+          name: FIGURE_TOOL,
+          label: "Figure syntax",
+          description: TOOL_DESCRIPTION,
+          parameters: TOOL_PARAMETERS,
+          execute: async (_toolCallId: string, input: { kind: FigureKind }, signal?: AbortSignal) => {
+            if (signal?.aborted || ctx.signal.aborted) throw new Error("Figure syntax lookup was cancelled.");
+            if (!FIGURE_KINDS.includes(input.kind)) throw new Error(`kind must be one of ${FIGURE_KINDS.join(", ")}.`);
+            return { content: [{ type: "text", text: figureSyntax(input.kind, context.agent) }], details: { kind: input.kind } };
+          },
+        }],
+      });
+      unregisterInstructions = () => { teacher(); practice(); tools(); };
     } else if (!settings.instructions && unregisterInstructions) { unregisterInstructions(); unregisterInstructions = undefined; }
   };
   syncInstructions();

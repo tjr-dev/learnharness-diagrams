@@ -97,8 +97,19 @@ re-snapshot.
 
 ## Settings (`data/settings.json`)
 
-- **Tutor instructions** (on): adds/removes the teacher and practice system instructions
-  (≤ ~500 tokens each; the practice variant omits `labels on`). Renderers keep working.
+- **Tutor instructions** (on): adds/removes the model-facing pieces. Renderers keep working.
+  - A short drawing policy in the teacher and practice system prompts (~300 tokens). It
+    describes the three fences as the app's built-in renderers, used by writing the block,
+    and never calls them a plugin: models that read "plugin" go looking for something to
+    invoke and then say they can't.
+  - A native tool, `figure_syntax {kind: "phys" | "circuit" | "field3d"}`, for the prober,
+    teacher and practice agents. It returns that fence's full syntax reference and a worked
+    example, and ends by telling the model to write the fenced block. It never draws. The
+    reference lives here instead of the system prompt, so it costs tokens only when used.
+    The practice variant hides solved values and omits `labels on`. The prober runs on the
+    teaching page, where field3d readouts show immediately, so its variant says so.
+  - Text is in `src/figure-syntax.ts`; tests check that every example passes the real
+    parsers and that no model-facing text says "plugin".
 - **Render legacy ```tikz blocks** (off): the host throws on duplicate fence claims and the
   Core *Rich code blocks* plugin claims `tikz`, so this is opt-in and reports a failed claim.
 - **Clear figure cache**.
