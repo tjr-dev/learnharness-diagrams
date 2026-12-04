@@ -23,25 +23,35 @@ export interface FigureViews {
 }
 
 export function figureViews(rendering: RenderService, ui: PluginUi, base: Omit<CircuitHost, "locked" | "isPractice">): FigureViews {
-  /** Mount a figure; errors render as a readable note instead of escaping the card. */
+  /** Mount a figure; errors render as a readable note with "Try again" instead of escaping the card. */
   function mountFigure(container: HTMLElement, figure: Figure, signal: AbortSignal, locked: boolean): void {
     const slot = document.createElement("div");
     slot.className = "physics-viz__figure";
     container.append(slot);
-    const block: PluginCodeBlockProps = { language: figure.kind, source: figure.source, meta: "", incomplete: false, signal };
-    const host: CircuitHost = { ...base, locked, isPractice: () => locked };
-    const mounting: Promise<Cleanup> = figure.kind === CIRCUIT_FENCE ? mountCircuit(slot, block, host)
-      : figure.kind === FIELD3D_FENCE ? mountField3d(slot, block, host)
-      : rendering.mount(slot, block);
-    void mounting.then(cleanup => {
-      if (signal.aborted) cleanup(); else signal.addEventListener("abort", cleanup, { once: true });
-    }, (error: unknown) => {
-      if (signal.aborted) return;
-      const note = document.createElement("pre");
-      note.className = "physics-viz__error";
-      note.textContent = `Figure could not be drawn: ${error instanceof Error ? error.message : String(error)}\n\n${figure.source}`;
-      slot.replaceChildren(note);
-    });
+    const attempt = () => {
+      const block: PluginCodeBlockProps = { language: figure.kind, source: figure.source, meta: "", incomplete: false, signal };
+      const host: CircuitHost = { ...base, locked, isPractice: () => locked };
+      const mounting: Promise<Cleanup> = figure.kind === CIRCUIT_FENCE ? mountCircuit(slot, block, host)
+        : figure.kind === FIELD3D_FENCE ? mountField3d(slot, block, host)
+        : rendering.mount(slot, block);
+      void mounting.then(cleanup => {
+        if (signal.aborted) cleanup(); else signal.addEventListener("abort", cleanup, { once: true });
+      }, (error: unknown) => {
+        if (signal.aborted) return;
+        const note = document.createElement("pre");
+        note.className = "physics-viz__error";
+        note.textContent = `Figure could not be drawn: ${error instanceof Error ? error.message : String(error)}\n\n${figure.source}`;
+        // A timeout (e.g. the window was busy) often succeeds on a second try.
+        const retry = document.createElement("div");
+        retry.className = "physics-viz__retry";
+        slot.replaceChildren(note, retry);
+        const button = ui.mountButton(retry, {
+          label: "Try again", variant: "outline", size: "sm",
+          onClick: () => { button.dispose(); slot.replaceChildren(); attempt(); },
+        }, { signal });
+      });
+    };
+    attempt();
   }
 
   function markdown(container: HTMLElement, text: string, signal: AbortSignal, className?: string): void {

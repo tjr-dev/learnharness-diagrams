@@ -51,6 +51,7 @@
 .physics-viz-question { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .physics-viz__figure { min-width: 0; }
 .physics-viz__error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85em; opacity: 0.8; padding: 8px 12px; border: 1px dashed currentColor; border-radius: 6px; }
+.physics-viz__retry { margin-top: 6px; }
 .physics-viz-options { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .physics-viz-option {
   display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
