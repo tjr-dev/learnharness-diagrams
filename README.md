@@ -1,6 +1,20 @@
-# Physics figures (`physics-viz`)
+# Diagrams for LearnHarness
 
-LearnHarness community plugin for PHYS 152 (E&M). All rendering is offline.
+A [LearnHarness](https://github.com/amosblomqvist/learnharness) plugin (id `physics-viz`) that lets the tutor draw real diagrams instead of ASCII art: TikZ figures, circuit diagrams that are also solved, and interactive 3D electric and magnetic field scenes. It also adds figure questions (`figure_mcq`, `figure_open`, `figure_problem`), whose figure is checked before the question is posed. Built for PHYS 152 (E&M). All rendering is offline.
+
+## Install
+
+Clone into your LearnHarness plugins folder, keeping the folder name `physics-viz`, then build:
+
+```sh
+cd ~/Library/Application\ Support/LearnHarness/data/plugins   # macOS
+git clone https://github.com/tjr-dev/learnharness-diagrams.git physics-viz
+cd physics-viz
+npm install --legacy-peer-deps
+npm run build
+```
+
+Restart LearnHarness and enable **Physics figures** under plugins. Requires LearnHarness 0.7.0 or later.
 
 ## Fences
 
